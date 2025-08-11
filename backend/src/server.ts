@@ -1,20 +1,56 @@
-// Import the 'express' module
-import express from 'express';
+import express, { NextFunction, Request, Response } from "express";
+import cors from "cors";
+import { config } from "dotenv";
+import bodyParser from "body-parser";
+import session from "express-session";
+import cookieParser from "cookie-parser";
+import globalErrorHandler from "./controllers/utils/globalErrorController";
 
-// Create an Express application
+config();
 const app = express();
+const port = process.env.PORT || 5050;
 
-// Set the port number for the server
-const port = 3000;
+app.use(cors({
+    origin: [
+        process.env.FRONTEND_URL as string, process.env.FRONTEND_ALTERNATE_URL as string, "http://localhost:3020", "http://localhost:3000", 'http://localhost:5173', 'http://localhost:5174'],
+    credentials: true,
+}));
 
-// Define a route for the root path ('/')
-app.get('/', (req, res) => {
-  // Send a response to the client
-  res.send('Hello, TypeScript + Node.js + Express!');
+app.use(cookieParser());
+app.use(session({
+    secret: process.env.JWT_SECRET as string,
+    saveUninitialized: true,
+    resave: true
+}));
+
+app.use(bodyParser.json({ limit: "10mb" }));
+app.use(bodyParser.urlencoded({ limit: "10mb", extended: true }));
+
+
+app.use(
+    globalErrorHandler as unknown as (
+        err: Error,
+        req: Request,
+        res: Response,
+        next: NextFunction
+    ) => void
+);
+
+process.on("uncaughtException", (err: Error) => {
+    console.error("UNCAUGHT EXCEPTION! 💥 Shutting down...");
+    console.error(err.name, err.message);
+    process.exit(1);
 });
 
-// Start the server and listen on the specified port
+// Handle unhandled promise rejections
+process.on("unhandledRejection", (err: Error) => {
+    console.error("Unhandled Rejection! 💥 Shutting down...");
+    console.error(err.name, err.message);
+    process.exit(1);
+});
+
+// const server = createServer(app);
+
 app.listen(port, () => {
-  // Log a message when the server is successfully running
-  console.log(`Server is running on http://localhost:${port}`);
+    console.log(`Server running at http://localhost:${port}`);
 });
